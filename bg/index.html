@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사진 배경 지우기 - 무료 AI 자동 누끼 (설치·업로드 없음)</title>
+<meta name="description" content="사진 배경을 AI가 자동으로 지워 주는 무료 도구. 머리카락 경계와 흰 옷·흰 물건도 살리고, 붓으로 직접 고친 뒤 PNG(투명)나 JPG로 저장하세요. 회원가입과 업로드 없이 브라우저 안에서만 처리됩니다.">
+<meta property="og:title" content="사진 배경 지우기 - 무료 AI 자동 누끼">
+<meta property="og:description" content="업로드 없이 브라우저에서 바로. 자동으로 지우고 붓으로 다듬어서 PNG·JPG로 저장.">
+<meta property="og:type" content="website">
+
+<!-- [애드센스] 승인받은 뒤 아래 주석을 풀고 ca-pub 번호를 내 것으로 바꾸세요
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX" crossorigin="anonymous"></script>
+-->
+
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #14181f; --sub: #5b6472; --line: #e2e6ec;
+    --accent: #1f6feb; --accent-ink: #ffffff; --ok: #12805c; --err: #c0362c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1216; --card: #181c22; --ink: #eef1f5; --sub: #9aa4b2; --line: #2a303a;
+            --accent: #4c8dff; --accent-ink: #0b0e12; --ok: #45c79a; --err: #ff7b6e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+         line-height: 1.6; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 28px 16px 64px; }
+  header h1 { font-size: 1.7rem; margin: 0 0 6px; letter-spacing: -0.02em; }
+  header p { margin: 0; color: var(--sub); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-top: 18px; }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 34px 16px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .drop strong { display: block; font-size: 1.05rem; }
+  .drop span { color: var(--sub); font-size: .9rem; }
+  .status { margin-top: 12px; font-size: .9rem; color: var(--sub); }
+  .status .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+  .status .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+  .thumbs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .thumb { position: relative; width: 84px; height: 84px; border-radius: 10px; border: 2px solid var(--line); overflow: hidden; cursor: pointer; background: var(--line); }
+  .thumb.sel { border-color: var(--accent); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb .st { position: absolute; left: 0; right: 0; bottom: 0; font-size: .68rem; text-align: center; background: rgba(0,0,0,.6); color: #fff; line-height: 1.6; }
+  .thumb button.rm { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: rgba(0,0,0,.65); color: #fff; font: inherit; font-size: .95rem; line-height: 1; cursor: pointer; }
+  button.clear { display: block; margin: 8px 0 0 auto; padding: 4px 0; font: inherit; font-size: .82rem; border: 0; background: none; color: var(--sub); text-decoration: underline; cursor: pointer; }
+  .editor { margin-top: 16px; }
+  .stage { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); touch-action: none; line-height: 0; }
+  .stage canvas { width: 100%; display: block; }
+  .stage .busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); color: #fff; font-size: .95rem; line-height: 1.5; text-align: center; padding: 16px; }
+  .tools { display: grid; gap: 12px; margin-top: 12px; }
+  .opt-label { font-size: .85rem; font-weight: 600; color: var(--sub); margin-bottom: 6px; }
+  .seg { display: flex; gap: 8px; flex-wrap: wrap; }
+  .seg label { flex: 1 1 90px; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg .pill { display: block; text-align: center; padding: 9px 8px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-weight: 600; font-size: .92rem; }
+  .seg input:checked + .pill { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .seg input:focus-visible + .pill { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+  .row > div { flex: 1 1 200px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { font: inherit; font-size: .9rem; font-weight: 600; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); cursor: pointer; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); flex: 1; padding: 13px; font-size: 1rem; }
+  .swatch { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; }
+  .hint { margin: 6px 0 0; font-size: .82rem; color: var(--sub); }
+  .ad:not(.on) { display: none !important; }
+  .ad { margin-top: 18px; min-height: 100px; display: flex; align-items: center; justify-content: center;
+        border: 1px dashed var(--line); border-radius: 12px; color: var(--sub); font-size: .8rem; }
+  h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  .prose p, .prose li { color: var(--sub); }
+  .prose h3 { font-size: 1rem; margin: 16px 0 4px; }
+  footer { margin-top: 28px; color: var(--sub); font-size: .82rem; text-align: center; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>사진 배경 지우기 (자동 누끼)</h1>
+    <p>AI가 배경을 지우고, 남은 부분은 붓으로 직접 다듬어요. 업로드 없이 내 기기 안에서만 처리돼요.</p>
+  </header>
+
+  <!-- 광고 1: 상단 -->
+  <div class="ad" id="ad-top">광고 영역 (상단)</div>
+
+  <section class="card">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="사진 선택">
+      <strong>여기에 사진을 끌어다 놓거나 눌러서 선택</strong>
+      <span>JPG · PNG · WebP, 여러 장 가능</span>
+      <input type="file" id="file" accept="image/*" multiple class="hidden">
+    </div>
+    <div class="status hidden" id="status"><span id="statusText"></span><div class="bar"><i id="statusBar"></i></div></div>
+    <div class="thumbs" id="thumbs"></div>
+    <button class="clear hidden" id="clear" type="button">사진 전체 지우기</button>
+
+    <div class="editor hidden" id="editor">
+      <div class="stage" id="stage">
+        <canvas id="view" aria-label="배경을 지운 결과"></canvas>
+        <div class="busy hidden" id="busy"></div>
+      </div>
+      <div class="tools">
+        <div class="row">
+          <div>
+            <div class="opt-label">붓으로 고치기</div>
+            <div class="seg">
+              <label><input type="radio" name="brush" value="move" checked><span class="pill">보기·이동</span></label>
+              <label><input type="radio" name="brush" value="erase"><span class="pill">지우기</span></label>
+              <label><input type="radio" name="brush" value="restore"><span class="pill">되살리기</span></label>
+            </div>
+          </div>
+          <div>
+            <div class="opt-label">붓 크기 <span id="sizeVal">30</span></div>
+            <input type="range" id="bsize" min="4" max="150" value="30" aria-label="붓 크기">
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <div class="opt-label">확대</div>
+            <div class="btns">
+              <button class="btn" type="button" data-z="1">전체</button>
+              <button class="btn" type="button" data-z="2">2배</button>
+              <button class="btn" type="button" data-z="4">4배</button>
+            </div>
+          </div>
+          <div>
+            <div class="opt-label">편집</div>
+            <div class="btns">
+              <button class="btn" type="button" id="undo" disabled>되돌리기</button>
+              <button class="btn" type="button" id="reset">처음 결과로</button>
+              <button class="btn" type="button" id="peek">원본 보기</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="opt-label">배경</div>
+          <div class="btns" id="bgs">
+            <button class="swatch" type="button" data-bg="none" title="투명" aria-label="투명" style="background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0/12px 12px"></button>
+            <button class="swatch" type="button" data-bg="#ffffff" title="흰색" aria-label="흰색" style="background:#fff"></button>
+            <button class="swatch" type="button" data-bg="#000000" title="검정" aria-label="검정" style="background:#000"></button>
+            <button class="swatch" type="button" data-bg="#1f6feb" title="파랑" aria-label="파랑" style="background:#1f6feb"></button>
+            <input class="swatch" type="color" id="bgPick" value="#ffd84d" title="다른 색" aria-label="배경 색 고르기">
+          </div>
+          <p class="hint">투명으로 두고 PNG로 저장하면 배경 없는 이미지가 됩니다. JPG는 투명을 지원하지 않아 고른 색(투명이면 흰색)으로 채워요.</p>
+        </div>
+        <div class="btns">
+          <button class="btn primary" type="button" id="savePng">PNG로 저장 (투명)</button>
+          <button class="btn primary" type="button" id="saveJpg" style="background:transparent;color:var(--ink);border-color:var(--line)">JPG로 저장</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 광고 2: 결과 아래 -->
+  <div class="ad" id="ad-mid">광고 영역 (중간)</div>
+
+  <section class="card prose">
+    <h2>사용 방법</h2>
+    <ol>
+      <li>사진을 끌어다 놓거나 눌러서 선택합니다. 여러 장을 한 번에 넣을 수 있어요.</li>
+      <li>AI가 배경을 자동으로 지웁니다. 처음 한 번은 AI 모델(약 46MB)을 내려받느라 시간이 걸려요.</li>
+      <li>덜 지워졌거나 잘못 지워진 곳은 '지우기'·'되살리기' 붓으로 고칩니다.</li>
+      <li>PNG(투명) 또는 JPG로 저장합니다.</li>
+    </ol>
+
+    <h2>자주 묻는 질문</h2>
+    <h3>사진이 서버에 올라가나요?</h3>
+    <p>아니요. 지금 보고 있는 브라우저 안에서만 처리되고 사진은 어디로도 전송되지 않습니다. AI 모델은 처음 한 번만 내려받고 기기에 저장해 두었다가 다시 씁니다.</p>
+    <h3>흰 옷이나 흰 물건이 같이 지워지지 않나요?</h3>
+    <p>색깔로 배경을 고르는 방식이 아니라, AI가 사진 속에서 '주인공'을 알아보고 남기는 방식이라 흰 배경 위의 흰 컵·흰 옷도 대부분 그대로 남습니다. 혹시 지워진 부분이 있으면 '되살리기' 붓으로 칠하면 원래 사진이 돌아와요.</p>
+    <h3>머리카락 경계는 어떻게 처리되나요?</h3>
+    <p>AI 결과를 원본 사진의 윤곽에 맞춰 한 번 더 다듬고, 경계에 남은 배경색 번짐을 줄여서 저장합니다. 아주 가는 잔머리는 일부 흐려질 수 있어요.</p>
+    <h3>처리가 오래 걸려요.</h3>
+    <p>사진 한 장에 PC는 몇 초, 휴대폰은 수십 초까지 걸릴 수 있어요. 처음에는 모델을 내려받는 시간이 더해집니다. 아주 큰 사진은 긴 변 4096픽셀(휴대폰은 2048픽셀)로 줄여서 처리해요.</p>
+    <h3>PNG와 JPG 중 무엇으로 저장하나요?</h3>
+    <p>배경 없이 다른 이미지 위에 얹을 거라면 PNG, 흰 배경 같은 단색 배경이 필요하면 JPG가 편합니다.</p>
+  </section>
+
+  <!-- 광고 3: 하단 -->
+  <div class="ad" id="ad-bottom">광고 영역 (하단)</div>
+
+  <footer>사진은 기기 밖으로 나가지 않습니다 · 무료 · 설치 없음<br>AI 모델: IS-Net (Apache 2.0, Xuebin Qin 외) · 실행: ONNX Runtime Web</footer>
+</div>
+
+<script>
+(function () {
+  var ORT_DIST = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+  var MODEL_URL = 'https://tools.pengkira.com/bg/models/isnet-int8.onnx'; // 티스토리 글에 넣어도 같은 모델을 씀
+  var MODEL_MB = 46, NET = 1024;
+  var small = (navigator.deviceMemory && navigator.deviceMemory <= 4) || Math.min(screen.width, screen.height) < 600;
+  var MAX_SIDE = small ? 2048 : 4096;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var items = [], cur = null, queueBusy = false;
+
+  /* ---------- AI 엔진 ---------- */
+  var ortPromise = null, sessPromise = null;
+  function setStatus(text, p) {
+    $('status').classList.toggle('hidden', !text);
+    $('statusText').textContent = text || '';
+    $('statusBar').style.width = Math.round((p || 0) * 100) + '%';
+  }
+  function loadOrt() {
+    if (!ortPromise) ortPromise = new Promise(function (resolve, reject) {
+      if (window.ort) return resolve();
+      var s = document.createElement('script'); s.src = ORT_DIST + 'ort.min.js';
+      s.onload = function () {
+        ort.env.wasm.wasmPaths = ORT_DIST;
+        ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+        resolve();
+      };
+      s.onerror = function () { ortPromise = null; reject(new Error('AI 엔진을 불러오지 못했습니다. 인터넷 연결을 확인하세요.')); };
+      document.head.appendChild(s);
+    });
+    return ortPromise;
+  }
+  async function fetchModel(url, onProgress) {
+    var cache = null;
+    try { cache = await caches.open('pengkira-ai-models-v1'); var hit = await cache.match(url); if (hit) return await hit.arrayBuffer(); } catch (e) { cache = null; }
+    var res = await fetch(url);
+    if (!res.ok || !res.body) throw new Error('AI 모델을 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
+    var total = +res.headers.get('content-length') || MODEL_MB * 1048576, got = 0, parts = [];
+    var reader = res.body.getReader();
+    for (;;) {
+      var r = await reader.read(); if (r.done) break;
+      parts.push(r.value); got += r.value.length; onProgress(Math.min(1, got / total));
+    }
+    var buf = new Uint8Array(got), off = 0;
+    parts.forEach(function (p) { buf.set(p, off); off += p.length; });
+    if (cache) { try { await cache.put(url, new Response(buf.buffer, { headers: { 'content-type': 'application/octet-stream' } })); } catch (e) {} }
+    return buf.buffer;
+  }
+  function loadSession() {
+    if (!sessPromise) sessPromise = (async function () {
+      setStatus('AI 엔진 준비 중…', 0);
+      await loadOrt();
+      var buf = await fetchModel(MODEL_URL, function (p) { setStatus('AI 모델 내려받는 중 (처음 한 번만, 약 ' + MODEL_MB + 'MB) ' + Math.round(p * 100) + '%', p); });
+      setStatus('AI 모델 준비 중…', 1);
+      return await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
+    })().catch(function (e) { sessPromise = null; throw e; });
+    return sessPromise;
+  }
+
+  /* ---------- 영상 처리 도구 ---------- */
+  function boxBlur(src, w, h, r, out) { // 분리형 박스 평균 (가장자리는 있는 픽셀만 평균)
+    var tmp = new Float32Array(w * h); out = out || new Float32Array(w * h);
+    for (var y = 0; y < h; y++) {
+      var o = y * w, s = 0, n = 0, x;
+      for (x = 0; x < Math.min(r, w - 1) + 1; x++) { s += src[o + x]; n++; }
+      for (x = 0; x < w; x++) {
+        tmp[o + x] = s / n;
+        var add = x + r + 1, rem = x - r;
+        if (add < w) { s += src[o + add]; n++; }
+        if (rem >= 0) { s -= src[o + rem]; n--; }
+      }
+    }
+    for (var x2 = 0; x2 < w; x2++) {
+      var s2 = 0, n2 = 0, y2;
+      for (y2 = 0; y2 < Math.min(r, h - 1) + 1; y2++) { s2 += tmp[y2 * w + x2]; n2++; }
+      for (y2 = 0; y2 < h; y2++) {
+        out[y2 * w + x2] = s2 / n2;
+        var a2 = y2 + r + 1, r2 = y2 - r;
+        if (a2 < h) { s2 += tmp[a2 * w + x2]; n2++; }
+        if (r2 >= 0) { s2 -= tmp[r2 * w + x2]; n2--; }
+      }
+    }
+    return out;
+  }
+  function resizeF(src, sw, sh, dw, dh) { // 양선형 보간
+    var out = new Float32Array(dw * dh), kx = sw / dw, ky = sh / dh;
+    for (var y = 0; y < dh; y++) {
+      var fy = Math.max(0, (y + 0.5) * ky - 0.5), y0 = Math.min(sh - 1, fy | 0), y1 = Math.min(sh - 1, y0 + 1), ty = fy - y0;
+      for (var x = 0; x < dw; x++) {
+        var fx = Math.max(0, (x + 0.5) * kx - 0.5), x0 = Math.min(sw - 1, fx | 0), x1 = Math.min(sw - 1, x0 + 1), tx = fx - x0;
+        var a = src[y0 * sw + x0] + (src[y0 * sw + x1] - src[y0 * sw + x0]) * tx;
+        var b = src[y1 * sw + x0] + (src[y1 * sw + x1] - src[y1 * sw + x0]) * tx;
+        out[y * dw + x] = a + (b - a) * ty;
+      }
+    }
+    return out;
+  }
+  /* 빠른 가이드 필터: AI 마스크를 원본 사진의 윤곽에 맞춰 다듬음 */
+  function guidedRefine(gray, mask, w, h) {
+    var s = Math.max(1, Math.ceil(Math.sqrt(w * h / 1.2e6)));
+    var lw = Math.max(1, Math.round(w / s)), lh = Math.max(1, Math.round(h / s)), n = lw * lh;
+    var I = resizeF(gray, w, h, lw, lh), P = resizeF(mask, w, h, lw, lh);
+    var r = Math.max(2, Math.round(Math.max(lw, lh) / 220)), eps = 2e-3;
+    var II = new Float32Array(n), IP = new Float32Array(n);
+    for (var i = 0; i < n; i++) { II[i] = I[i] * I[i]; IP[i] = I[i] * P[i]; }
+    var mI = boxBlur(I, lw, lh, r), mP = boxBlur(P, lw, lh, r), mII = boxBlur(II, lw, lh, r), mIP = boxBlur(IP, lw, lh, r);
+    var A = II, B = IP;
+    for (i = 0; i < n; i++) {
+      var v = mII[i] - mI[i] * mI[i], c = mIP[i] - mI[i] * mP[i];
+      A[i] = c / (v + eps); B[i] = mP[i] - A[i] * mI[i];
+    }
+    var mA = resizeF(boxBlur(A, lw, lh, r), lw, lh, w, h), mB = resizeF(boxBlur(B, lw, lh, r), lw, lh, w, h);
+    var out = new Float32Array(w * h);
+    for (i = 0; i < w * h; i++) {
+      var m = mask[i], q = mA[i] * gray[i] + mB[i];
+      q = q < 0 ? 0 : q > 1 ? 1 : q;
+      // 확실한 안쪽·바깥쪽은 AI 값을 믿고, 경계 근처만 다듬은 값을 씀
+      var t = m < 0.03 || m > 0.97 ? 0.25 : 1;
+      var o = m + (q - m) * t;
+      // 희미하게 남는 배경(투명도 몇 %)과 살짝 비치는 안쪽을 정리
+      o = (o - 0.06) / 0.88;
+      out[i] = o < 0 ? 0 : o > 1 ? 1 : o;
+    }
+    return out;
+  }
+  /* 경계의 배경색 번짐 줄이기: 반투명 픽셀의 색을 안쪽 색에 가깝게 */
+  function decontaminate(rgba, alpha, w, h) {
+    var n = w * h, r = Math.max(2, Math.round(Math.max(w, h) / 400));
+    var ch = new Float32Array(n), num = new Float32Array(n), den = boxBlur(alpha, w, h, r);
+    var need = false;
+    for (var i = 0; i < n; i++) if (alpha[i] > 0.02 && alpha[i] < 0.95) { need = true; break; }
+    if (!need) return;
+    for (var c = 0; c < 3; c++) {
+      for (i = 0; i < n; i++) ch[i] = rgba[i * 4 + c] * alpha[i] * alpha[i];
+      boxBlur(ch, w, h, r, num);
+      for (i = 0; i < n; i++) {
+        var a = alpha[i];
+        if (a > 0.02 && a < 0.95) {
+          var d = 0;
+          // 알파 제곱으로 가중 평균 → 불투명한 쪽 색이 우세
+          d = num[i] / Math.max(1e-4, den[i] * Math.max(a, 0.05));
+          var f = 1 - a; // 투명할수록 많이 고침
+          rgba[i * 4 + c] = rgba[i * 4 + c] * (1 - f) + Math.min(255, d) * f;
+        }
+      }
+    }
+  }
+
+  /* ---------- 한 장 처리 ---------- */
+  async function processItem(it) {
+    it.state = 'run'; markThumb(it);
+    var bmp = await createImageBitmap(it.file);
+    var k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+    var w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(bmp, 0, 0, w, h);
+    var orig = g.getImageData(0, 0, w, h).data;
+    // 네트워크 입력 1024×1024
+    var ci = document.createElement('canvas'); ci.width = NET; ci.height = NET;
+    var gi = ci.getContext('2d', { willReadFrequently: true });
+    gi.drawImage(bmp, 0, 0, NET, NET); bmp.close && bmp.close();
+    var px = gi.getImageData(0, 0, NET, NET).data, N = NET * NET, inp = new Float32Array(3 * N);
+    for (var i = 0, p = 0; i < N; i++, p += 4) { inp[i] = px[p] / 255 - 0.5; inp[N + i] = px[p + 1] / 255 - 0.5; inp[2 * N + i] = px[p + 2] / 255 - 0.5; }
+    var sess = await loadSession();
+    setStatus('배경 지우는 중… (' + it.file.name + ')', 1);
+    await new Promise(function (r) { setTimeout(r, 30); });
+    var feeds = {}; feeds[sess.inputNames[0]] = new ort.Tensor('float32', inp, [1, 3, NET, NET]);
+    var res = await sess.run(feeds);
+    var od = res[sess.outputNames[0]].data, mn = Infinity, mx = -Infinity;
+    for (i = 0; i < N; i++) { if (od[i] < mn) mn = od[i]; if (od[i] > mx) mx = od[i]; }
+    var m1 = new Float32Array(N), rg = Math.max(1e-6, mx - mn);
+    for (i = 0; i < N; i++) m1[i] = (od[i] - mn) / rg;
+    var mask = resizeF(m1, NET, NET, w, h), n = w * h, gray = new Float32Array(n);
+    for (i = 0, p = 0; i < n; i++, p += 4) gray[i] = (0.299 * orig[p] + 0.587 * orig[p + 1] + 0.114 * orig[p + 2]) / 255;
+    var alpha = guidedRefine(gray, mask, w, h);
+    var out = new Uint8ClampedArray(orig);
+    decontaminate(out, alpha, w, h);
+    for (i = 0; i < n; i++) out[i * 4 + 3] = alpha[i] * 255 + 0.5;
+    it.w = w; it.h = h; it.orig = orig; it.base = new Uint8ClampedArray(out); it.res = out;
+    it.canvas = document.createElement('canvas'); it.canvas.width = w; it.canvas.height = h;
+    it.canvas.getContext('2d').putImageData(new ImageData(out, w, h), 0, 0);
+    it.undo = []; it.state = 'done'; markThumb(it);
+  }
+  async function runQueue() {
+    if (queueBusy) return;
+    queueBusy = true;
+    var it;
+    while ((it = items.find(function (x) { return x.state === 'wait'; }))) {
+      try {
+        await processItem(it);
+        if (items.indexOf(it) < 0) { it.orig = it.base = it.res = null; continue; }
+        if (!cur || cur === it) select(it);
+      }
+      catch (e) {
+        it.state = 'err'; it.err = (e && e.message) || String(e); markThumb(it);
+        if (/memory|Memory|allocation/.test(it.err)) it.err = '메모리가 부족해요. 더 작은 사진으로 해 보세요.';
+        if (cur === it) showBusy('처리하지 못했어요: ' + it.err);
+      }
+    }
+    queueBusy = false;
+    setStatus('');
+  }
+
+  /* ---------- 목록 ---------- */
+  function addFiles(files) {
+    Array.prototype.forEach.call(files, function (f) {
+      if (!/^image\//.test(f.type)) return;
+      var it = { file: f, state: 'wait', url: URL.createObjectURL(f) };
+      var el = document.createElement('div'); el.className = 'thumb';
+      el.innerHTML = '<img alt=""><span class="st"></span><button class="rm" type="button" aria-label="사진 지우기">×</button>';
+      el.querySelector('img').src = it.url;
+      el.addEventListener('click', function (e) { if (!e.target.classList.contains('rm')) select(it); });
+      el.querySelector('.rm').addEventListener('click', function () { removeItem(it); });
+      it.el = el; $('thumbs').appendChild(el); items.push(it); markThumb(it);
+      if (!cur) select(it);
+    });
+    $('clear').classList.toggle('hidden', items.length === 0);
+    runQueue();
+  }
+  function markThumb(it) {
+    var t = { wait: '대기 중', run: '처리 중…', done: '완료', err: '실패' }[it.state];
+    it.el.querySelector('.st').textContent = t;
+    if (cur === it && it.state !== 'done') showBusy(it.state === 'err' ? '처리하지 못했어요: ' + it.err : '배경 지우는 중…');
+  }
+  function removeItem(it) {
+    var i = items.indexOf(it); if (i >= 0) items.splice(i, 1);
+    if (it.state === 'run') it.state = 'gone';
+    it.el.remove(); URL.revokeObjectURL(it.url);
+    it.orig = it.base = it.res = null; if (it.canvas) it.canvas.width = it.canvas.height = 0;
+    if (cur === it) { cur = null; if (items.length) select(items[0]); else $('editor').classList.add('hidden'); }
+    $('clear').classList.toggle('hidden', items.length === 0);
+  }
+  $('clear').addEventListener('click', function () { items.slice().forEach(removeItem); });
+  var drop = $('drop'), fileInput = $('file');
+  drop.addEventListener('click', function () { fileInput.click(); });
+  drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+  ['dragenter', 'dragover'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) { addFiles(e.dataTransfer.files); });
+  fileInput.addEventListener('change', function () { addFiles(fileInput.files); fileInput.value = ''; });
+
+  /* ---------- 편집 화면 ---------- */
+  var view = $('view'), vz = { z: 1, cx: 0.5, cy: 0.5 }, bg = 'none', peek = false;
+  function showBusy(t) { $('busy').textContent = t; $('busy').classList.toggle('hidden', !t); }
+  function select(it) {
+    cur = it;
+    items.forEach(function (x) { x.el.classList.toggle('sel', x === it); });
+    $('editor').classList.remove('hidden');
+    vz = { z: 1, cx: 0.5, cy: 0.5 };
+    if (it.state === 'done') { showBusy(''); draw(); }
+    else { showBusy(it.state === 'err' ? '처리하지 못했어요: ' + it.err : '배경 지우는 중…'); drawPlaceholder(); }
+    $('undo').disabled = !(it.undo && it.undo.length);
+  }
+  function geom() {
+    var it = cur, dpr = window.devicePixelRatio || 1, cw = view.clientWidth || 600;
+    var ch = Math.min(Math.round(cw * it.h / it.w), Math.round(window.innerHeight * 0.68));
+    if (view.style.height !== ch + 'px') view.style.height = ch + 'px';
+    var W = Math.round(cw * dpr), H = Math.round(ch * dpr);
+    if (view.width !== W || view.height !== H) { view.width = W; view.height = H; }
+    var s = Math.min(W / it.w, H / it.h) * vz.z, vw = W / s, vh = H / s;
+    var sx = Math.min(Math.max(0, vz.cx * it.w - vw / 2), Math.max(0, it.w - vw));
+    var sy = Math.min(Math.max(0, vz.cy * it.h - vh / 2), Math.max(0, it.h - vh));
+    vz.cx = (sx + vw / 2) / it.w; vz.cy = (sy + vh / 2) / it.h;
+    var dw = Math.min(W, it.w * s), dh = Math.min(H, it.h * s);
+    return { W: W, H: H, s: s, sx: sx, sy: sy, dw: dw, dh: dh, ox: (W - dw) / 2, oy: (H - dh) / 2, dpr: dpr };
+  }
+  function drawPlaceholder() {
+    var img = new Image(); img.onload = function () {
+      var cw = view.clientWidth || 600, ch = Math.min(Math.round(cw * img.height / img.width), Math.round(window.innerHeight * 0.68));
+      view.style.height = ch + 'px'; view.width = cw; view.height = ch;
+      var g = view.getContext('2d'), s = Math.min(cw / img.width, ch / img.height);
+      g.clearRect(0, 0, cw, ch); g.drawImage(img, (cw - img.width * s) / 2, (ch - img.height * s) / 2, img.width * s, img.height * s);
+    }; img.src = cur.url;
+  }
+  var checker = null;
+  function draw() {
+    if (!cur || cur.state !== 'done') return;
+    var G = geom(), g = view.getContext('2d');
+    g.clearRect(0, 0, G.W, G.H);
+    if (bg === 'none') {
+      if (!checker) { var cc = document.createElement('canvas'); cc.width = cc.height = 16; var x = cc.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 16, 16); x.fillStyle = '#d6d9de'; x.fillRect(0, 0, 8, 8); x.fillRect(8, 8, 8, 8); checker = g.createPattern(cc, 'repeat'); }
+      g.fillStyle = checker;
+    } else g.fillStyle = bg;
+    g.fillRect(G.ox, G.oy, G.dw, G.dh);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    if (peek) {
+      if (!cur.origCanvas) { cur.origCanvas = document.createElement('canvas'); cur.origCanvas.width = cur.w; cur.origCanvas.height = cur.h; cur.origCanvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(cur.orig), cur.w, cur.h), 0, 0); }
+      g.drawImage(cur.origCanvas, G.sx, G.sy, G.dw / G.s, G.dh / G.s, G.ox, G.oy, G.dw, G.dh);
+    } else g.drawImage(cur.canvas, G.sx, G.sy, G.dw / G.s, G.dh / G.s, G.ox, G.oy, G.dw, G.dh);
+    if (hover && tool() !== 'move') {
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5 * G.dpr; g.beginPath(); g.arc(hover.x, hover.y, brushR() * G.dpr, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(hover.x, hover.y, brushR() * G.dpr + 1.5 * G.dpr, 0, Math.PI * 2); g.stroke();
+    }
+  }
+  function tool() { return document.querySelector('input[name=brush]:checked').value; }
+  function brushR() { return +$('bsize').value / 2; }
+  $('bsize').addEventListener('input', function () { $('sizeVal').textContent = this.value; draw(); });
+  document.querySelectorAll('input[name=brush]').forEach(function (r) { r.addEventListener('change', draw); });
+  document.querySelectorAll('[data-z]').forEach(function (b) { b.addEventListener('click', function () { vz.z = +b.dataset.z; draw(); }); });
+  function setBg(v) { bg = v; $('savePng').textContent = v === 'none' ? 'PNG로 저장 (투명)' : 'PNG로 저장 (배경색 포함)'; draw(); }
+  document.querySelectorAll('#bgs [data-bg]').forEach(function (b) { b.addEventListener('click', function () { setBg(b.dataset.bg); }); });
+  $('bgPick').addEventListener('input', function () { setBg(this.value); });
+  $('peek').addEventListener('pointerdown', function () { peek = true; draw(); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (t) { $('peek').addEventListener(t, function () { if (peek) { peek = false; draw(); } }); });
+  window.addEventListener('resize', draw);
+
+  /* 붓질 */
+  var hover = null, stroke = null;
+  function toImg(e) {
+    var rect = view.getBoundingClientRect(), G = geom();
+    var x = (e.clientX - rect.left) * G.dpr, y = (e.clientY - rect.top) * G.dpr;
+    return { vx: x, vy: y, ix: G.sx + (x - G.ox) / G.s, iy: G.sy + (y - G.oy) / G.s, rr: brushR() * G.dpr / G.s };
+  }
+  function dab(pt, mode) {
+    var it = cur, r = pt.rr, x0 = Math.max(0, Math.floor(pt.ix - r)), x1 = Math.min(it.w - 1, Math.ceil(pt.ix + r));
+    var y0 = Math.max(0, Math.floor(pt.iy - r)), y1 = Math.min(it.h - 1, Math.ceil(pt.iy + r));
+    if (x1 < x0 || y1 < y0) return;
+    var rect = stroke.rect;
+    if (!rect) { stroke.rect = rect = [x0, y0, x1, y1]; }
+    else { rect[0] = Math.min(rect[0], x0); rect[1] = Math.min(rect[1], y0); rect[2] = Math.max(rect[2], x1); rect[3] = Math.max(rect[3], y1); }
+    var res = it.res, orig = it.orig, hard = 0.6;
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
+      var d = Math.hypot(x + 0.5 - pt.ix, y + 0.5 - pt.iy) / r;
+      if (d > 1) continue;
+      var f = d < hard ? 1 : (1 - d) / (1 - hard), i = (y * it.w + x) * 4;
+      if (!stroke.saved[i >> 2]) { stroke.saved[i >> 2] = 1; stroke.undo.push(i, res[i], res[i + 1], res[i + 2], res[i + 3]); }
+      if (mode === 'erase') res[i + 3] = res[i + 3] * (1 - f);
+      else {
+        res[i] += (orig[i] - res[i]) * f; res[i + 1] += (orig[i + 1] - res[i + 1]) * f; res[i + 2] += (orig[i + 2] - res[i + 2]) * f;
+        res[i + 3] += (255 - res[i + 3]) * f;
+      }
+    }
+  }
+  function flush() {
+    var it = cur, r = stroke && stroke.rect; if (!r) return;
+    var w = r[2] - r[0] + 1, h = r[3] - r[1] + 1;
+    it.canvas.getContext('2d').putImageData(new ImageData(it.res, it.w, it.h), 0, 0, r[0], r[1], w, h);
+    stroke.rect = null; stroke.flushed = true;
+  }
+  view.addEventListener('pointerdown', function (e) {
+    if (!cur || cur.state !== 'done') return;
+    view.setPointerCapture(e.pointerId);
+    var pt = toImg(e), mode = tool();
+    if (mode === 'move') { stroke = { move: true, x: e.clientX, y: e.clientY, cx: vz.cx, cy: vz.cy }; return; }
+    stroke = { mode: mode, undo: [], saved: new Uint8Array(cur.w * cur.h), last: pt, rect: null };
+    dab(pt, mode); flush(); draw();
+  });
+  view.addEventListener('pointermove', function (e) {
+    if (!cur || cur.state !== 'done') return;
+    var pt = toImg(e); hover = { x: pt.vx, y: pt.vy };
+    if (stroke && stroke.move) {
+      var G = geom();
+      vz.cx = stroke.cx - (e.clientX - stroke.x) * G.dpr / G.s / cur.w;
+      vz.cy = stroke.cy - (e.clientY - stroke.y) * G.dpr / G.s / cur.h;
+    } else if (stroke) {
+      var L = stroke.last, dist = Math.hypot(pt.ix - L.ix, pt.iy - L.iy), step = Math.max(1, pt.rr / 3), steps = Math.ceil(dist / step);
+      for (var k = 1; k <= steps; k++) dab({ ix: L.ix + (pt.ix - L.ix) * k / steps, iy: L.iy + (pt.iy - L.iy) * k / steps, rr: pt.rr }, stroke.mode);
+      stroke.last = pt; flush();
+    }
+    draw();
+  });
+  function endStroke() {
+    if (stroke && !stroke.move && stroke.undo.length) {
+      cur.undo.push(stroke.undo); if (cur.undo.length > 30) cur.undo.shift();
+      $('undo').disabled = false;
+    }
+    stroke = null;
+  }
+  ['pointerup', 'pointercancel'].forEach(function (t) { view.addEventListener(t, endStroke); });
+  view.addEventListener('pointerleave', function () { hover = null; draw(); });
+  $('undo').addEventListener('click', function () {
+    var it = cur; if (!it || !it.undo.length) return;
+    var u = it.undo.pop();
+    for (var j = u.length - 5; j >= 0; j -= 5) { var i = u[j]; it.res[i] = u[j + 1]; it.res[i + 1] = u[j + 2]; it.res[i + 2] = u[j + 3]; it.res[i + 3] = u[j + 4]; }
+    it.canvas.getContext('2d').putImageData(new ImageData(it.res, it.w, it.h), 0, 0);
+    $('undo').disabled = !it.undo.length; draw();
+  });
+  $('reset').addEventListener('click', function () {
+    var it = cur; if (!it || it.state !== 'done') return;
+    it.res.set(it.base); it.undo = []; $('undo').disabled = true;
+    it.canvas.getContext('2d').putImageData(new ImageData(it.res, it.w, it.h), 0, 0); draw();
+  });
+
+  /* 저장 */
+  function save(type) {
+    var it = cur; if (!it || it.state !== 'done') return;
+    var c = document.createElement('canvas'); c.width = it.w; c.height = it.h;
+    var g = c.getContext('2d');
+    if (type === 'image/jpeg' || bg !== 'none') { g.fillStyle = bg === 'none' ? '#ffffff' : bg; g.fillRect(0, 0, it.w, it.h); }
+    g.drawImage(it.canvas, 0, 0);
+    c.toBlob(function (blob) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = it.file.name.replace(/\.[^.]+$/, '') + '_배경제거.' + (type === 'image/png' ? 'png' : 'jpg');
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      c.width = c.height = 0;
+    }, type, 0.95);
+  }
+  $('savePng').addEventListener('click', function () { save('image/png'); });
+  $('saveJpg').addEventListener('click', function () { save('image/jpeg'); });
+})();
+</script>
+</body>
+</html>

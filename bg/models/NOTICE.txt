@@ -1,0 +1,5 @@
+isnet-int8.onnx
+- Dynamically quantized (INT8) ONNX version of IS-Net general-use model (Highly Accurate Dichotomous Image Segmentation)
+- Source: https://github.com/xuebinqin/DIS (ONNX export distributed by https://github.com/danielgatis/rembg)
+- License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+- Modification: weights quantized to 8-bit integers with ONNX Runtime quantize_dynamic.

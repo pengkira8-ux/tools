@@ -1,0 +1,5 @@
+realesr-natural.onnx / realesr-strong.onnx
+- ONNX export of Real-ESRGAN weights realesr-general-x4v3.pth and realesr-general-wdn-x4v3.pth
+  (natural = 0.5/0.5 interpolation of the two official checkpoints)
+- Source: https://github.com/xinntao/Real-ESRGAN
+- License: BSD 3-Clause License, Copyright (c) 2021, Xintao Wang. All rights reserved.
