@@ -100,8 +100,8 @@
   <section class="card">
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="사진 선택">
       <strong>여기에 사진을 끌어다 놓거나 눌러서 선택</strong>
-      <span>JPG · PNG · WebP, 여러 장 가능</span>
-      <input type="file" id="file" accept="image/*" multiple class="hidden">
+      <span>JPG · PNG · WebP · HEIC(아이폰 사진), 여러 장 가능</span>
+      <input type="file" id="file" accept="image/*,.heic,.heif" multiple class="hidden">
     </div>
 
     <div class="opts">
@@ -202,7 +202,7 @@
   <!-- 광고 3: 하단 -->
   <div class="ad" id="ad-bottom">광고 영역 (하단)</div>
 
-  <footer>사진은 기기 밖으로 나가지 않습니다 · 무료 · 설치 없음<br>AI 모델: Real-ESRGAN (BSD 3-Clause, Xintao Wang) · 실행: ONNX Runtime Web</footer>
+  <footer>사진은 기기 밖으로 나가지 않습니다 · 무료 · 설치 없음<br>AI 모델: Real-ESRGAN (BSD 3-Clause, Xintao Wang) · 실행: ONNX Runtime Web · HEIC 변환: heic-to / libheif (LGPL-3.0)</footer>
 </div>
 
 <script>
@@ -341,7 +341,7 @@ function workerMain() {
 
   function addFiles(files) {
     Array.prototype.forEach.call(files, function (f) {
-      if (!/^image\//.test(f.type)) return;
+      if (!/^image\//.test(f.type) && !isHeic(f)) return;
       var li = document.createElement('li');
       var name = document.createElement('span'); name.className = 'name'; name.textContent = f.name;
       var meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = fmtBytes(f.size) + ' · 대기 중';
@@ -390,6 +390,25 @@ function workerMain() {
     }
     busy = false; refresh();
   });
+
+  /* HEIC(아이폰 사진) 읽기: 브라우저가 못 열면 변환기를 불러와서 엶 */
+  var HEIC_URL = 'https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js', heicP = null;
+  function isHeic(f) { return /\.(heic|heif)$/i.test(f.name) || /heic|heif/i.test(f.type); }
+  function loadHeic() {
+    if (!heicP) heicP = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = HEIC_URL;
+      s.onload = function () { res(); }; s.onerror = function () { heicP = null; rej(new Error('HEIC 변환기를 불러오지 못했습니다. 인터넷 연결을 확인하세요.')); };
+      document.head.appendChild(s);
+    });
+    return heicP;
+  }
+  async function decodeFile(f) {
+    try { return { bmp: await createImageBitmap(f), blob: f }; }
+    catch (e) { if (!isHeic(f)) throw new Error('이 사진 형식은 열 수 없어요.'); }
+    await loadHeic();
+    var jpg = await HeicTo({ blob: f, type: 'image/jpeg', quality: 0.95 });
+    return { bmp: await createImageBitmap(jpg), blob: jpg };
+  }
 
   /* 란초스 워커 실행 */
   function runWorker(buf, sw, sh, dw, dh, sharpen, onProgress) {
@@ -494,7 +513,7 @@ function workerMain() {
     it.meta.className = 'meta';
     it.meta.textContent = '읽는 중…';
 
-    var bmp = await createImageBitmap(it.file);
+    var dec = await decodeFile(it.file), bmp = dec.bmp;
     var sw = bmp.width, sh = bmp.height;
     var k = target / Math.max(sw, sh);
     var dw = Math.max(1, Math.round(sw * k)), dh = Math.max(1, Math.round(sh * k));
@@ -564,7 +583,7 @@ function workerMain() {
     it.meta.className = 'meta ok';
     it.meta.textContent = dw + '×' + dh + ' · ' + fmtBytes(blob.size) + (useAi ? ' · AI' : '');
     var view = document.createElement('button'); view.className = 'view'; view.type = 'button'; view.textContent = '비교';
-    var before = URL.createObjectURL(it.file);
+    var before = URL.createObjectURL(dec.blob);
     it.urls.push(before, url);
     it.note = note;
     view.addEventListener('click', function () { showPreview(before, url, it); });

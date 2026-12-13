@@ -88,8 +88,8 @@
   <section class="card">
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="사진 선택">
       <strong>여기에 사진을 끌어다 놓거나 눌러서 선택</strong>
-      <span>JPG · PNG · WebP, 여러 장 가능</span>
-      <input type="file" id="file" accept="image/*" multiple class="hidden">
+      <span>JPG · PNG · WebP · HEIC(아이폰 사진), 여러 장 가능</span>
+      <input type="file" id="file" accept="image/*,.heic,.heif" multiple class="hidden">
     </div>
     <div class="status hidden" id="status"><span id="statusText"></span><div class="bar"><i id="statusBar"></i></div></div>
     <div class="thumbs" id="thumbs"></div>
@@ -101,6 +101,15 @@
         <div class="busy hidden" id="busy"></div>
       </div>
       <div class="tools">
+        <div>
+          <div class="opt-label">배경 지우는 정도</div>
+          <div class="seg">
+            <label><input type="radio" name="level" value="soft"><span class="pill">약하게<small style="display:block;font-weight:400;color:var(--sub);font-size:.72rem">주인공 넉넉히 남기기</small></span></label>
+            <label><input type="radio" name="level" value="mid" checked><span class="pill">보통</span></label>
+            <label><input type="radio" name="level" value="hard"><span class="pill">강하게<small style="display:block;font-weight:400;color:var(--sub);font-size:.72rem">배경 깔끔하게</small></span></label>
+          </div>
+          <p class="hint">주인공 일부가 같이 지워지면 '약하게'를, 배경이 남으면 '강하게'를 눌러 보세요. 바꾸면 붓으로 고친 내용은 처음으로 돌아가요.</p>
+        </div>
         <div class="row">
           <div>
             <div class="opt-label">붓으로 고치기</div>
@@ -180,7 +189,7 @@
   <!-- 광고 3: 하단 -->
   <div class="ad" id="ad-bottom">광고 영역 (하단)</div>
 
-  <footer>사진은 기기 밖으로 나가지 않습니다 · 무료 · 설치 없음<br>AI 모델: IS-Net (Apache 2.0, Xuebin Qin 외) · 실행: ONNX Runtime Web</footer>
+  <footer>사진은 기기 밖으로 나가지 않습니다 · 무료 · 설치 없음<br>AI 모델: IS-Net (Apache 2.0, Xuebin Qin 외) · 실행: ONNX Runtime Web · HEIC 변환: heic-to / libheif (LGPL-3.0)</footer>
 </div>
 
 <script>
@@ -302,8 +311,6 @@
       // 확실한 안쪽·바깥쪽은 AI 값을 믿고, 경계 근처만 다듬은 값을 씀
       var t = m < 0.03 || m > 0.97 ? 0.25 : 1;
       var o = m + (q - m) * t;
-      // 희미하게 남는 배경(투명도 몇 %)과 살짝 비치는 안쪽을 정리
-      o = (o - 0.06) / 0.88;
       out[i] = o < 0 ? 0 : o > 1 ? 1 : o;
     }
     return out;
@@ -331,10 +338,43 @@
     }
   }
 
+  /* ---------- HEIC(아이폰 사진) 읽기 ---------- */
+  var HEIC_URL = 'https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js', heicP = null;
+  function isHeic(f) { return /\.(heic|heif)$/i.test(f.name) || /heic|heif/i.test(f.type); }
+  function loadHeic() {
+    if (!heicP) heicP = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = HEIC_URL;
+      s.onload = function () { res(); }; s.onerror = function () { heicP = null; rej(new Error('HEIC 변환기를 불러오지 못했습니다. 인터넷 연결을 확인하세요.')); };
+      document.head.appendChild(s);
+    });
+    return heicP;
+  }
+  async function decodeFile(f) {
+    try { return await createImageBitmap(f); }
+    catch (e) { if (!isHeic(f)) throw new Error('이 사진 형식은 열 수 없어요.'); }
+    await loadHeic();
+    var png = await HeicTo({ blob: f, type: 'image/png' });
+    return await createImageBitmap(png);
+  }
+
+  /* ---------- 지우는 정도 ---------- */
+  var LEVELS = { soft: [0.0, 0.5], mid: [0.03, 0.85], hard: [0.15, 0.97] };
+  function level() { return document.querySelector('input[name=level]:checked').value; }
+  function applyLevel(it, lv) { // it.raw(다듬은 AI 값) → 투명도 + 경계 색 정리
+    var lo = LEVELS[lv][0], hi = LEVELS[lv][1], n = it.w * it.h, a = new Float32Array(n);
+    for (var i = 0; i < n; i++) { var o = (it.raw[i] / 255 - lo) / (hi - lo); a[i] = o < 0 ? 0 : o > 1 ? 1 : o; }
+    var out = new Uint8ClampedArray(it.orig);
+    decontaminate(out, a, it.w, it.h);
+    for (i = 0; i < n; i++) out[i * 4 + 3] = a[i] * 255 + 0.5;
+    it.base = new Uint8ClampedArray(out); it.res = out; it.level = lv; it.undo = [];
+    if (!it.canvas) { it.canvas = document.createElement('canvas'); it.canvas.width = it.w; it.canvas.height = it.h; }
+    it.canvas.getContext('2d').putImageData(new ImageData(out, it.w, it.h), 0, 0);
+  }
+
   /* ---------- 한 장 처리 ---------- */
   async function processItem(it) {
     it.state = 'run'; markThumb(it);
-    var bmp = await createImageBitmap(it.file);
+    var bmp = await (it.bmpP || decodeFile(it.file)); it.bmpP = null;
     var k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
     var w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
     var c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -358,14 +398,11 @@
     for (i = 0; i < N; i++) m1[i] = (od[i] - mn) / rg;
     var mask = resizeF(m1, NET, NET, w, h), n = w * h, gray = new Float32Array(n);
     for (i = 0, p = 0; i < n; i++, p += 4) gray[i] = (0.299 * orig[p] + 0.587 * orig[p + 1] + 0.114 * orig[p + 2]) / 255;
-    var alpha = guidedRefine(gray, mask, w, h);
-    var out = new Uint8ClampedArray(orig);
-    decontaminate(out, alpha, w, h);
-    for (i = 0; i < n; i++) out[i * 4 + 3] = alpha[i] * 255 + 0.5;
-    it.w = w; it.h = h; it.orig = orig; it.base = new Uint8ClampedArray(out); it.res = out;
-    it.canvas = document.createElement('canvas'); it.canvas.width = w; it.canvas.height = h;
-    it.canvas.getContext('2d').putImageData(new ImageData(out, w, h), 0, 0);
-    it.undo = []; it.state = 'done'; markThumb(it);
+    var alpha = guidedRefine(gray, mask, w, h), raw = new Uint8Array(n);
+    for (i = 0; i < n; i++) raw[i] = alpha[i] * 255 + 0.5;
+    it.w = w; it.h = h; it.orig = orig; it.raw = raw;
+    applyLevel(it, level());
+    it.state = 'done'; markThumb(it);
   }
   async function runQueue() {
     if (queueBusy) return;
@@ -390,11 +427,19 @@
   /* ---------- 목록 ---------- */
   function addFiles(files) {
     Array.prototype.forEach.call(files, function (f) {
-      if (!/^image\//.test(f.type)) return;
+      if (!/^image\//.test(f.type) && !isHeic(f)) return;
       var it = { file: f, state: 'wait', url: URL.createObjectURL(f) };
       var el = document.createElement('div'); el.className = 'thumb';
       el.innerHTML = '<img alt=""><span class="st"></span><button class="rm" type="button" aria-label="사진 지우기">×</button>';
-      el.querySelector('img').src = it.url;
+      if (isHeic(f)) { // 크롬 등은 HEIC 미리보기를 못 하므로 변환해서 썸네일을 만듦
+        it.bmpP = decodeFile(f);
+        it.bmpP.then(function (b) {
+          var c = document.createElement('canvas'), k = 240 / Math.max(b.width, b.height);
+          c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
+          c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+          c.toBlob(function (bl) { it.thumbUrl = URL.createObjectURL(bl); el.querySelector('img').src = it.thumbUrl; if (cur === it && it.state !== 'done') drawPlaceholder(); });
+        }).catch(function () {});
+      } else el.querySelector('img').src = it.url;
       el.addEventListener('click', function (e) { if (!e.target.classList.contains('rm')) select(it); });
       el.querySelector('.rm').addEventListener('click', function () { removeItem(it); });
       it.el = el; $('thumbs').appendChild(el); items.push(it); markThumb(it);
@@ -412,7 +457,8 @@
     var i = items.indexOf(it); if (i >= 0) items.splice(i, 1);
     if (it.state === 'run') it.state = 'gone';
     it.el.remove(); URL.revokeObjectURL(it.url);
-    it.orig = it.base = it.res = null; if (it.canvas) it.canvas.width = it.canvas.height = 0;
+    if (it.thumbUrl) URL.revokeObjectURL(it.thumbUrl);
+    it.orig = it.base = it.res = it.raw = null; if (it.canvas) it.canvas.width = it.canvas.height = 0;
     if (cur === it) { cur = null; if (items.length) select(items[0]); else $('editor').classList.add('hidden'); }
     $('clear').classList.toggle('hidden', items.length === 0);
   }
@@ -433,7 +479,7 @@
     items.forEach(function (x) { x.el.classList.toggle('sel', x === it); });
     $('editor').classList.remove('hidden');
     vz = { z: 1, cx: 0.5, cy: 0.5 };
-    if (it.state === 'done') { showBusy(''); draw(); }
+    if (it.state === 'done') { if (it.level !== level()) applyLevel(it, level()); showBusy(''); draw(); }
     else { showBusy(it.state === 'err' ? '처리하지 못했어요: ' + it.err : '배경 지우는 중…'); drawPlaceholder(); }
     $('undo').disabled = !(it.undo && it.undo.length);
   }
@@ -456,7 +502,7 @@
       view.style.height = ch + 'px'; view.width = cw; view.height = ch;
       var g = view.getContext('2d'), s = Math.min(cw / img.width, ch / img.height);
       g.clearRect(0, 0, cw, ch); g.drawImage(img, (cw - img.width * s) / 2, (ch - img.height * s) / 2, img.width * s, img.height * s);
-    }; img.src = cur.url;
+    }; img.src = cur.thumbUrl || cur.url;
   }
   var checker = null;
   function draw() {
@@ -489,6 +535,13 @@
   $('peek').addEventListener('pointerdown', function () { peek = true; draw(); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (t) { $('peek').addEventListener(t, function () { if (peek) { peek = false; draw(); } }); });
   window.addEventListener('resize', draw);
+
+  document.querySelectorAll('input[name=level]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      if (!cur || cur.state !== 'done' || !cur.raw) return;
+      applyLevel(cur, level()); $('undo').disabled = true; draw();
+    });
+  });
 
   /* 붓질 */
   var hover = null, stroke = null;
